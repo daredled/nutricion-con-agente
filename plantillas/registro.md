@@ -45,5 +45,5 @@ Fuente: `AAAA-MM-DD_fitdays.png` (o `registros/fitdays.csv`, sin captura). Si la
 - Presión arterial (Withings, opcional):
 - Cintura (ombligo, cm; lunes):
 - Cumplimiento del menú (%):
-- Fuera del plan / snack de emergencia: (kcal y sodio estimados; anotar el día en `registros/ingesta.csv` con su tipo: `menu`, `estimada` o `fuera`)
+- Fuera del plan / snack de emergencia: (kcal y sodio estimados; anotar el día en `registros/ingesta.csv` con su tipo: `menu`, `estimada` o `fuera`; en los `estimada`, también los gramos de proteína, carbohidratos y grasa del día, si se pueden estimar)
 - Notas: (promedio de 7 días contra la referencia del día)

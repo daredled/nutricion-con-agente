@@ -36,7 +36,7 @@ etiqueta = "trote"
 [[entrenamientos]]
 tipo = "walking"
 nombre = "Caminata"
-color = "--s-blue"
+color = "--s-blue-strong"
 sesion = false
 
 [reglas]
@@ -49,6 +49,7 @@ stepsMin = 8000
 visceralGoal = 7
 fatGoal = 25
 ffmMin = 49.5
+ffmBase = 50.8
 bpUsual = [110, 120, 70, 80]
 bpHigh = [140, 90]
 bpLow = [90, 60]

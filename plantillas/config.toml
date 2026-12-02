@@ -21,6 +21,9 @@ suid = ""                      # opcional: perfil de esta persona, si la cuenta 
 
 [ingesta]
 menu = [["AAAA-MM-DD", 0]]     # ingesta del menú por fecha de inicio; agregar un par cada vez que cambie
+# Opcional: macros del menú en gramos (proteína, carbohidratos, grasa) por fecha de inicio, para el gráfico de Macros.
+# menu_macros = [["AAAA-MM-DD", 0, 0, 0]]
+# doble_turno_macros = [0, 0, 0]   # lo que suma el doble turno
 # Opcional, solo si el plan alguna vez recortó los días sin entreno (metodologia.md recomienda no hacerlo):
 # sin_entreno_kcal = 250                          # recorte de esos días
 # sin_entreno_solo_primero_desde = "AAAA-MM-DD"   # desde aquí, solo el primero de una racha
@@ -33,10 +36,11 @@ pasos_nota = "El plan pide al menos N pasos al día."
 
 # Tipos de entrenamiento del CSV de actividad (`tipo`) -> nombre en el panel (el resto cae en «Otro»). `sesion = false`: no cuenta como
 # sesión para el doble turno ni para el día sin entreno. `etiqueta` (opcional): cómo se escribe en el tooltip de pasos.
+# `leyenda = false`: no aparece en la leyenda del gráfico de Energía.
 [[entrenamientos]]
 tipo = "walking"
 nombre = "Caminata"
-color = "--s-blue"
+color = "--s-blue-strong"
 sesion = false
 
 # Umbrales del plan. Si cambian, actualizarlos aquí junto con el plan.
@@ -50,6 +54,7 @@ stepsMin = 0
 visceralGoal = 0         # meta de grasa visceral de la pesa; si ya está bajo, la de un grado sano (≤9 en Fitdays)
 fatGoal = 0
 ffmMin = 0.0             # masa libre de grasa mínima (kg)
+ffmBase = 0.0            # masa libre de grasa de la línea base (kg): el panel proyecta el % de grasa con el peso de referencia; 0 = sin proyección
 # Presión: sin tensiómetro, dejar los valores generales (el panel muestra «Sin tomas»).
 bpUsual = [110, 130, 70, 85]  # sistólica mín. y máx., diastólica mín. y máx. habituales
 bpHigh = [140, 90]

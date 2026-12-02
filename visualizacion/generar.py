@@ -39,6 +39,10 @@ REST_CUT = CONFIG["ingesta"].get("sin_entreno_kcal", 0)
 REST_FIRST_ONLY_FROM = CONFIG["ingesta"].get("sin_entreno_solo_primero_desde", "")
 REST_CUT_UNTIL = CONFIG["ingesta"].get("sin_entreno_hasta", "")
 DOUBLE_WEEKEND_FROM = CONFIG["ingesta"].get("doble_turno_finde_desde", "9999-12-31")
+# Macros del menú en gramos (proteína, carbohidratos, grasa) por fecha de inicio, y lo que suma el doble turno. Opcionales.
+MENU_MACROS = CONFIG["ingesta"].get("menu_macros", [])
+DOUBLE_MACROS = CONFIG["ingesta"].get("doble_turno_macros")
+MACRO_COLS = ("prot_g", "carb_g", "fat_g")
 PLAN_RULES = CONFIG["reglas"]
 WORKOUTS = CONFIG.get("entrenamientos", [])
 for w in WORKOUTS:  # `tipo` es el nombre del entrenamiento en el CSV; `whoop` es el nombre antiguo de la clave
@@ -281,6 +285,9 @@ def intake_days(whoop: list[dict]) -> dict[str, dict]:
     - `fuera`: comió fuera del menú sin detalle. Se imputa el promedio de las salidas estimadas.
     Un día sin fila se imputa con el promedio de los días con dato del mismo tipo (lunes a viernes o fin de semana).
     Sin días con dato para promediar, queda el menú como supuesto.
+    Cada día lleva sus macros en gramos (`mac`: proteína, carbohidratos, grasa) si se conocen: los del menú (menu_macros,
+    más doble_turno_macros) en los días `menu`, y las columnas `prot_g`, `carb_g`, `fat_g` en los `estimada`. Los días
+    imputados reciben el promedio de los macros de los mismos días que promedian sus kcal.
     Un día sin entreno es un día completo de WHOOP sin sesiones (las caminatas no cuentan); el doble turno, 2 o más
     (desde DOUBLE_WEEKEND_FROM, solo sábado y domingo).
     """
@@ -291,6 +298,13 @@ def intake_days(whoop: list[dict]) -> dict[str, dict]:
                 v = k
         return v
 
+    def menu_macros(d: str) -> list[float] | None:
+        v = None
+        for start, *m in MENU_MACROS:
+            if d >= start:
+                v = list(m)
+        return v
+
     plan, prev_rest = {}, False
     for w in sorted(whoop, key=lambda w: w["d"]):
         sessions = [t for t, _, _ in w["wo"] if t not in NO_SESSION]
@@ -299,41 +313,53 @@ def intake_days(whoop: list[dict]) -> dict[str, dict]:
         if base is not None and w["complete"]:
             weekend = date.fromisoformat(w["d"]).weekday() >= 5
             if PLAN_RULES.get("doubleExtra") and len(sessions) >= 2 and (weekend or w["d"] < DOUBLE_WEEKEND_FROM):
-                plan[w["d"]] = (base + PLAN_RULES.get("doubleExtra", 0), "doble turno")
+                m = menu_macros(w["d"])
+                m = [a + b for a, b in zip(m, DOUBLE_MACROS)] if m and DOUBLE_MACROS else None
+                plan[w["d"]] = (base + PLAN_RULES.get("doubleExtra", 0), "doble turno", m)
             elif rest and PLAN_START <= w["d"] <= REST_CUT_UNTIL and not (w["d"] >= REST_FIRST_ONLY_FROM and prev_rest):
-                plan[w["d"]] = (base - REST_CUT, "sin entreno")
+                plan[w["d"]] = (base - REST_CUT, "sin entreno", None)
             else:
-                plan[w["d"]] = (base, "menú")
+                plan[w["d"]] = (base, "menú", menu_macros(w["d"]))
         prev_rest = rest
 
-    known, off = {}, []
+    known, off, off_mac = {}, [], []
     for r in read_csv(REG / "ingesta.csv"):
         d, tipo = r["date"], (r.get("tipo") or "estimada").strip()
         if tipo == "menu" and d in plan:
-            known[d] = {"kcal": plan[d][0], "src": "menú confirmado" + (f" ({plan[d][1]})" if plan[d][1] != "menú" else ""), "kind": "confirmada"}
+            known[d] = {"kcal": plan[d][0], "src": "menú confirmado" + (f" ({plan[d][1]})" if plan[d][1] != "menú" else ""), "kind": "confirmada",
+                        "mac": plan[d][2]}
         elif tipo == "fuera":
             known[d] = None  # se imputa abajo
         elif num(r["kcal"]) is not None:
-            known[d] = {"kcal": num(r["kcal"]), "src": r.get("nota") or "estimada", "kind": "estimada"}
+            mac = [num(r.get(c)) for c in MACRO_COLS]
+            known[d] = {"kcal": num(r["kcal"]), "src": r.get("nota") or "estimada", "kind": "estimada",
+                        "mac": mac if None not in mac else None}
             if d in plan and known[d]["kcal"] >= plan[d][0] + OFF_PLAN_MIN:
                 off.append(known[d]["kcal"])
+                off_mac.append(known[d]["mac"])
 
     is_weekend = lambda d: date.fromisoformat(d).weekday() >= 5
     with_data = {d: v["kcal"] for d, v in known.items() if v and d >= DATA_START}
     group = {g: [k for d, k in with_data.items() if is_weekend(d) == g] for g in (False, True)}
+    group_mac = {g: [v["mac"] for d, v in known.items() if v and d >= DATA_START and is_weekend(d) == g] for g in (False, True)}
+
+    def avg_mac(macs: list) -> list[float] | None:
+        """Promedio de los macros de los días que los tienen (los mismos días que imputan las kcal)."""
+        macs = [m for m in macs if m]
+        return [round(sum(m[i] for m in macs) / len(macs)) for i in range(3)] if macs else None
     out = {}
-    for d, (kcal, src) in plan.items():
+    for d, (kcal, src, _) in plan.items():
         if d in known and known[d]:
             out[d] = known[d]
         elif d in known and off:
-            out[d] = {"kcal": round(sum(off) / len(off)), "kind": "imputada",
+            out[d] = {"kcal": round(sum(off) / len(off)), "kind": "imputada", "mac": avg_mac(off_mac),
                       "src": f"fuera del menú sin detalle: promedio de {len(off)} salidas estimadas"}
         elif d not in known and group[is_weekend(d)]:
             g = group[is_weekend(d)]
-            out[d] = {"kcal": round(sum(g) / len(g)), "kind": "imputada",
+            out[d] = {"kcal": round(sum(g) / len(g)), "kind": "imputada", "mac": avg_mac(group_mac[is_weekend(d)]),
                       "src": f"sin dato: promedio de {len(g)} días " + ("de fin de semana" if is_weekend(d) else "de lunes a viernes") + " con dato"}
         else:
-            out[d] = {"kcal": kcal, "src": "sin dato: se supone el " + src, "kind": "supuesta"}
+            out[d] = {"kcal": kcal, "src": "sin dato: se supone el " + src, "kind": "supuesta", "mac": plan[d][2]}
     return out
 
 
@@ -386,7 +412,7 @@ def build() -> dict:
         "generated": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "today": TODAY.isoformat(),
         "planStart": PLAN_START, "day0": DAY0, "dataStart": DATA_START,
-        "plan": {**PLAN_RULES, "version": plan_version(), "ref": ref, "goalDate": goal_date(ref), "intake": INTAKE, "intakeDays": intake_days(whoop), "milestones": plan_milestones(), "workouts": WORKOUTS, "noSession": NO_SESSION, "device": DEVICE,
+        "plan": {**PLAN_RULES, "version": plan_version(), "ref": ref, "goalDate": goal_date(ref), "intake": INTAKE, "intakeDays": intake_days(whoop), "menuMacros": MENU_MACROS, "milestones": plan_milestones(), "workouts": WORKOUTS, "noSession": NO_SESSION, "device": DEVICE,
                  "bpSource": SOURCES["presion"] != "ninguna"},
         "weigh": weighs,
         "history": history,
@@ -416,7 +442,7 @@ def template_tokens() -> dict[str, str]:
     day = lambda s: date.fromisoformat(s)
     short = lambda d: f"{d.day} {MONTHS[d.month - 1]}"
     dec = lambda v: f"{v:g}".replace(".", ",")
-    legend = "\n".join(f'      <span><i class="key-rect" style="background:var({w["color"]})"></i>{w["nombre"]}</span>' for w in WORKOUTS)
+    legend = "\n".join(f'      <span><i class="key-rect" style="background:var({w["color"]})"></i>{w["nombre"]}</span>' for w in WORKOUTS if w.get("leyenda", True))
     # Enlace al menú del refrigerador, si la persona lo tiene (se abre en otra pestaña para imprimirlo).
     menu = PERSONA / "imprimir" / "menu-refrigerador.html"
     link = ('      <p class="sub links"><a href="imprimir/menu-refrigerador.html" target="_blank" rel="noopener">Menú para imprimir ↗</a></p>\n'
@@ -428,6 +454,7 @@ def template_tokens() -> dict[str, str]:
         "__DIA1_CORTO__": f"{start.day}-{start.month}", "__GASTO_DESDE__": f"{expense_from.day}-{expense_from.month}",
         "__META__": f"{dec(PLAN_RULES["goalLow"])}–{dec(PLAN_RULES["goalHigh"])}",
         "__PASOS__": f"{PLAN_RULES["stepsMin"]:,}".replace(",", "."), "__PASOS_NOTA__": CONFIG.get("panel", {}).get("pasos_nota", ""),
+        "__FFM_BASE__": dec(PLAN_RULES.get("ffmBase", 0)), "__FAT_GOAL__": dec(PLAN_RULES["fatGoal"]),
         "__HRV_MIN__": dec(PLAN_RULES["hrvMin"]), "__PRESION_HABITUAL__": "{}–{} / {}–{}".format(*PLAN_RULES["bpUsual"]),
         "__LEYENDA_ENTRENOS__": legend, "__LINK_MENU__": link, "__DISPOSITIVO__": DEVICE, "__FUENTES__": sources_text(),
         "__META_GRASA__": dec(PLAN_RULES["fatGoal"]),

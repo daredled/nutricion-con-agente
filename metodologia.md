@@ -17,16 +17,16 @@ Con qué criterio se diseña, se sigue y se ajusta el plan. Rol: **nutricionista
 - El **menú impreso** del refrigerador lleva el menú, la caminata de los días sin entreno y el snack de emergencia. Las demás excepciones van en el plan y en el registro del día.
 
 ## Datos medidos y estimados
-Cada número dice de dónde sale. En los registros, lo estimado lleva «~»; en el panel, los gráficos con valores calculados (gasto, ingesta, déficit) llevan la marca «Estimado».
+Cada número dice de dónde sale. En los registros, lo estimado lleva «~»; en el panel, los gráficos con valores calculados (gasto, ingesta, déficit, macros) llevan la marca «Estimado».
 - **Medido:** peso, cintura, presión, pasos, FC en reposo, HRV, horas de sueño y duración de los entrenamientos.
 - **Estimado por el dispositivo:** la composición de la bioimpedancia (grasa, músculo, agua, grasa visceral, segmentos) y el gasto, el strain, las fases del sueño y la recovery del dispositivo de actividad. Se mide algo, pero el número sale de un algoritmo que no se controla.
-- **Calculado por el agente:** el gasto corregido, las kcal y el sodio de las comidas fuera del plan, la ingesta imputada y el déficit (gasto − ingesta). Supuesto: 7.700 kcal por kg. Los pesos de referencia y los hitos son proyecciones, no datos.
+- **Calculado por el agente:** el gasto corregido, las kcal, los macros y el sodio de las comidas fuera del plan, la ingesta imputada y el déficit (gasto − ingesta). Supuesto: 7.700 kcal por kg. Los pesos de referencia y los hitos son proyecciones, no datos.
 - **Días sin pesaje:** se dibujan con la recta entre los pesajes vecinos (hasta 2 días seguidos), marcados como estimados. No entran en ningún promedio.
 - **La ingesta de cada día tiene un tipo** (columna `tipo` de `registros/ingesta.csv`):
   - **Confirmada** (`menu`): la persona dijo que comió el menú. Las kcal son las del plan, con sus excepciones.
   - **Estimada** (`estimada`): comidas fuera del plan, snack o ayuno, estimados desde fotos o la descripción.
-  - **Imputada:** no hay dato. Un día sin fila recibe el promedio de los días con dato del mismo tipo (lunes a viernes o fin de semana); un día `fuera` (se salió del menú, pero no se sabe qué comió), el promedio de las salidas estimadas. Se recalcula a medida que llegan datos. Solo si no hay ningún dato para promediar se supone el menú.
-- **Un día sin información no se da por cumplido:** suponer el menú infla el déficit. Por eso la rutina diaria pregunta siempre por la ingesta del día anterior.
+  - **Imputada:** no hay dato. Un día sin fila recibe el promedio de los días con dato del mismo tipo (lunes a viernes o fin de semana); un día `fuera` (se salió del menú, pero no se sabe qué comió), el promedio de las salidas estimadas. Los macros (gramos de proteína, carbohidratos y grasa) se imputan igual, con los mismos días. Se recalcula a medida que llegan datos. Solo si no hay ningún dato para promediar se supone el menú.
+- **Un día sin información no se da por cumplido:** suponer el menú infla el déficit. Por eso la rutina diaria pregunta por la ingesta del día anterior. Si la persona prefiere informarla solo cuando quiera, no se le pregunta: los días sin dato se imputan y el factor de gasto se lee con esa incertidumbre.
 
 ## Gasto energético
 El detalle y los cálculos están en `persona/analisis/gasto-calorico.md`, cuyo último «Resultado N» es el vigente.

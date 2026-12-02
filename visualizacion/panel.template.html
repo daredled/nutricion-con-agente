@@ -230,15 +230,40 @@ __LINK_MENU__    </div>
   </section>
 
   <section class="panel">
-    <h2>Energía <span class="est">Estimado</span></h2>
-    <p class="desc">Gasto del día (barras; cada entrenamiento encima) contra la ingesta (línea punteada).</p>
+    <h2>Grasa corporal</h2>
+    <p class="desc">Porcentaje de grasa de cada pesaje (bioimpedancia, ruidosa: confirma la tendencia, no decide) y su promedio de 7 días. La línea punteada es la proyección del plan: el peso de referencia con la masa libre de grasa estable en __FFM_BASE__ kg; la banda, el margen de +1 kg del peso.</p>
     <div class="legend">
-      <span><i class="key-rect" style="background:var(--s-neutral)"></i>Fuera del entreno</span>
+      <span><i class="key-dot" style="background:var(--s-orange)"></i>Pesaje</span>
+      <span><i class="key-line" style="background:var(--s-orange)"></i>Promedio 7 días</span>
+      <span><i class="key-dash" style="border-color:var(--s-orange);opacity:.55"></i>Promedio parcial (2–4 pesajes)</span>
+      <span><i class="key-dash" style="border-color:var(--ink-2)"></i>Proyección del plan</span>
+      <span><i class="key-rect" style="background:var(--band-tol)"></i>Margen +1 kg</span>
+      <span><i class="key-dash" style="border-color:var(--accent)"></i>Meta __FAT_GOAL__ %</span>
+      <span><i class="key-dia" style="background:var(--accent)"></i>Hitos</span>
+    </div>
+    <div class="chart" id="c-fat"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Energía · Gasto <span class="est">Estimado</span></h2>
+    <p class="desc">Gasto del día corregido (barra), con cada entrenamiento encima.</p>
+    <div class="legend">
+      <span><i class="key-rect" style="background:var(--s-blue)"></i>Fuera del entreno</span>
 __LEYENDA_ENTRENOS__
-      <span><i class="key-dash" style="border-color:var(--ink-2)"></i>Ingesta</span>
-      <span><i class="key-dot" style="border:1.5px solid var(--ink-2);background:var(--surface)"></i>Ingesta sin dato (imputada)</span>
     </div>
     <div class="chart" id="c-kcal"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Energía · Ingesta <span class="est">Estimado</span></h2>
+    <p class="desc">Lo que se comió cada día, según cuánto se sabe: el menú confirmado, una estimación (menú con extras o comidas fuera del plan) o, si no hay dato, el promedio de días parecidos (barra tenue). La línea punteada es el menú del plan.</p>
+    <div class="legend">
+      <span><i class="key-rect" style="background:var(--s-aqua)"></i>Menú confirmado</span>
+      <span><i class="key-rect" style="background:var(--s-orange)"></i>Estimada (con extras o fuera del plan)</span>
+      <span><i class="key-rect" style="background:var(--s-neutral);opacity:.5"></i>Sin dato (imputada)</span>
+      <span><i class="key-dash" style="border-color:var(--ink-2)"></i>Menú del plan</span>
+    </div>
+    <div class="chart" id="c-intake"></div>
   </section>
 
   <section class="panel">
@@ -252,6 +277,19 @@ __LEYENDA_ENTRENOS__
       <span><i class="key-rect" style="background:var(--band-goal)"></i>Zona recomendada</span>
     </div>
     <div class="chart" id="c-deficit"></div>
+  </section>
+
+  <section class="panel" id="p-macros">
+    <h2>Macros <span class="est">Estimado</span></h2>
+    <p class="desc">Gramos de proteína, carbohidratos y grasa de cada día, uno sobre otro. Los días con el menú confirmado usan los macros del plan; los días estimados (círculo sobre la barra), los anotados en el registro. Barra tenue: ingesta sin dato (imputada), con el promedio de los macros de los días con dato del mismo tipo. Las metas del menú están en el detalle de cada día.</p>
+    <div class="legend">
+      <span><i class="key-rect" style="background:var(--s-orange)"></i>Proteína</span>
+      <span><i class="key-rect" style="background:var(--s-aqua)"></i>Carbohidratos</span>
+      <span><i class="key-rect" style="background:var(--s-violet)"></i>Grasa</span>
+      <span><i class="key-dot" style="border:1.5px solid var(--ink-2);background:var(--surface)"></i>Estimado (fuera del menú)</span>
+      <span><i class="key-rect" style="background:var(--s-neutral);opacity:.5"></i>Imputado (barra tenue)</span>
+    </div>
+    <div class="chart" id="c-macros"></div>
   </section>
 
   <section class="panel">
@@ -397,12 +435,17 @@ __LEYENDA_ENTRENOS__
   // for the full average, 2–4 for the partial one; estimated days don't count but get the value of their date).
   function weighAverages() {
     const real = weigh.filter((w) => w.src !== "estimado");
+    const win = (n, k) => real.filter((x) => { const m = toN(x.d); return x[k] != null && m >= DAY0 && m <= n && m > n - 7; }).map((x) => x[k]);
+    const mean = (vals) => vals.length ? Math.round(100 * vals.reduce((p, q) => p + q, 0) / vals.length) / 100 : null;
     weigh.forEach((w) => {
-      const n = toN(w.d), vals = real.filter((x) => { const m = toN(x.d); return m >= DAY0 && m <= n && m > n - 7; }).map((x) => x.w);
-      const avg = vals.length ? Math.round(100 * vals.reduce((p, q) => p + q, 0) / vals.length) / 100 : null;
+      const n = toN(w.d), vals = win(n, "w"), avg = mean(vals);
       w.avg7 = n >= DAY0 && vals.length >= 5 ? avg : null;
       w.avg7p = n >= DAY0 && w.avg7 == null && vals.length >= 2 ? avg : null;
       w.avg7n = vals.length;
+      // Same rules for the body fat %.
+      const fv = win(n, "fatPct"), favg = mean(fv);
+      w.fat7 = n >= DAY0 && fv.length >= 5 ? favg : null;
+      w.fat7p = n >= DAY0 && w.fat7 == null && fv.length >= 2 ? favg : null;
     });
   }
   const whoop = D.whoop;
@@ -422,6 +465,10 @@ __LEYENDA_ENTRENOS__
     return null;
   };
   const miles = (P.milestones || []).map(([d, name, kg, ok]) => ({ n: toN(d), name, kg, ok }));
+  // Body fat % projected by the plan: the reference weight with the fat-free mass steady at its baseline
+  // (P.ffmBase, the plan's assumption): fat % = (weight − fat-free mass) ÷ weight.
+  const fatOf = (kg) => P.ffmBase && kg != null ? 100 * (kg - P.ffmBase) / kg : null;
+  const fatRefAt = (n) => fatOf(refAt(n));
   // Menu intake for a day; double-session days (2+ sessions) add the plan's dinner exception.
   const isDouble = (n) => { const x = whoopBy[n]; return !!x && (x.wo || []).filter(([t]) => !P.noSession.includes(t)).length >= 2; };
   // Estimated intake of a complete day (rest-day variant, double session, off-plan meals) comes precomputed in P.intakeDays.
@@ -685,7 +732,57 @@ __LEYENDA_ENTRENOS__
     tip: (n) => {
       const w = weighBy[n], r = refAt(n), rows = [];
       if (w) rows.push([css("--s-blue"), w.src === "fitdays" ? "pesaje " + w.t : w.src === "estimado" ? "sin pesaje · estimado (interpolado entre los pesajes vecinos)" : "pesaje (registro)", fmt(w.w, 2) + " kg"]);
-      if (w && r != null) rows.push([null, (w.avg7 != null ? "promedio 7 días" : "pesaje") + " contra la referencia", sign((w.avg7 ?? w.w) - r) + " kg"]);
+      if (r != null) rows.push([css("--ink-2"), "referencia del plan", fmt(r, 1) + " kg"]);
+      return rows;
+    },
+  });
+
+  // Body fat %: weigh-ins, 7-day average and the plan's projection (reference weight with a steady fat-free mass).
+  makeChart("c-fat", {
+    height: 260, startLabel: true, label: "Porcentaje de grasa diario, promedio de 7 días y proyección del plan",
+    yFmt: (v) => fmt(v, v % 1 ? 1 : 0) + " %",
+    y: (a, b) => {
+      const vals = inDom(weigh, a, b).flatMap((w) => [w.fatPct, w.fat7]);
+      for (let n = a; n <= b; n++) { const r = refAt(n); if (r != null) vals.push(fatOf(r), fatOf(r + P.tolerance)); }
+      miles.filter((m) => m.n >= a && m.n <= b).forEach((m) => vals.push(fatOf(m.kg), fatOf(m.ok)));
+      if (b >= GOAL - 30) vals.push(P.fatGoal);
+      return extent(vals, 0.1, 2);
+    },
+    draw: (g, sx, sy, ctx) => {
+      const { a, b } = ctx;
+      if (P.fatGoal > ctx.y0 && P.fatGoal < ctx.y1) hline(g, sx, sy, a, b, P.fatGoal, "var(--accent)", "Meta " + P.fatGoal + " %", ctx);
+      const refDays = []; for (let n = a; n <= b; n++) { const r = refAt(n); if (r != null && P.ffmBase) refDays.push([n, r]); }
+      if (refDays.length > 1) {
+        const up = refDays.map(([n, r]) => [sx(n), sy(fatOf(r + P.tolerance))]);
+        const dn = refDays.map(([n, r]) => [sx(n), sy(fatOf(r))]).reverse();
+        el("path", { d: pathOf(up) + "L" + pathOf(dn).slice(1) + "Z", fill: "var(--band-tol)" }, g);
+        el("path", { d: pathOf(refDays.map(([n, r]) => [sx(n), sy(fatOf(r))])), fill: "none", stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-dasharray": "5 4" }, g);
+      }
+      if (P.ffmBase) miles.filter((m) => m.n >= a && m.n <= b).forEach((m) => {
+        const x = sx(m.n), yk = sy(fatOf(m.kg)), yo = sy(fatOf(m.ok));
+        el("line", { x1: x, x2: x, y1: yo, y2: yk, stroke: "var(--accent)", "stroke-width": 3, "stroke-linecap": "round", opacity: 0.45 }, g);
+        el("rect", { x: x - 5, y: yk - 5, width: 10, height: 10, rx: 1.5, fill: "var(--accent)", stroke: "var(--surface)", "stroke-width": 2, transform: `rotate(45 ${x} ${yk})` }, g);
+        const t = el("text", { x, y: yo - 8, "text-anchor": "middle", class: "lbl" }, g); t.textContent = m.name;
+      });
+      const ws = inDom(weigh, a, b).filter((w) => w.fatPct != null);
+      const part = ws.filter((w) => w.fat7p != null).map((w) => [sx(toN(w.d)), sy(w.fat7p)]);
+      const firstFull = ws.find((w) => w.fat7 != null);
+      if (part.length && firstFull && toN(firstFull.d) - toN(ws.filter((w) => w.fat7p != null).slice(-1)[0].d) <= 7) part.push([sx(toN(firstFull.d)), sy(firstFull.fat7)]);
+      if (part.length > 1) el("path", { d: pathOf(part), fill: "none", stroke: "var(--s-orange)", "stroke-width": 2, "stroke-dasharray": "4 4", opacity: 0.55, "stroke-linejoin": "round" }, g);
+      const avg = ws.filter((w) => w.fat7 != null).map((w) => [sx(toN(w.d)), sy(w.fat7)]);
+      if (avg.length > 1) el("path", { d: pathOf(avg), fill: "none", stroke: "var(--s-orange)", "stroke-width": 2.5, "stroke-linejoin": "round" }, g);
+      const dg = el("g", { opacity: 0.6 }, g);
+      dots(dg, ws.filter((w) => w.src === "fitdays").map((w) => [sx(toN(w.d)), sy(w.fatPct)]), "var(--s-orange)", 3.5);
+      dots(dg, ws.filter((w) => w.src !== "fitdays").map((w) => [sx(toN(w.d)), sy(w.fatPct)]), "var(--s-orange)", 3.5, true);
+      const last = ws.filter((w) => w.fat7 != null).slice(-1)[0];
+      if (last) { const t = el("text", { x: sx(toN(last.d)) - 8, y: sy(last.fat7) + 18, "text-anchor": "end", class: "lbl" }, g); t.textContent = fmt(last.fat7) + " % prom."; }
+    },
+    tip: (n) => {
+      const w = weighBy[n], r = fatRefAt(n), rows = [];
+      if (w && w.fatPct != null) rows.push([css("--s-orange"), w.src === "fitdays" ? "pesaje " + w.t : w.src === "estimado" ? "sin pesaje · estimado (interpolado)" : "pesaje (registro)", fmt(w.fatPct) + " %"]);
+      if (w && (w.fat7 ?? w.fat7p) != null) rows.push([css("--s-orange"), w.fat7 != null ? "promedio 7 días" : "promedio parcial (" + w.avg7n + " pesajes)", fmt(w.fat7 ?? w.fat7p) + " %"]);
+      if (r != null) rows.push([css("--ink-2"), "proyección del plan", fmt(r) + " %"]);
+      if (r != null && w && w.fat7 != null) rows.push([null, "diferencia con la proyección", sign(w.fat7 - r) + " pp"]);
       return rows;
     },
   });
@@ -828,14 +925,15 @@ __LEYENDA_ENTRENOS__
   const woColor = Object.fromEntries(WO_TYPES);
   const woKcal = (x) => { const t = {}; (x.wo || []).forEach(([type, , kcal]) => { t[type] = (t[type] || 0) + kcal; }); return t; };
   makeChart("c-kcal", {
-    height: 210, bars: true, label: "Gasto diario por componente contra la ingesta estimada", yFmt: (v) => fmt(v, 0),
-    y: (a, b) => { const v = inDom(whoop, a, b).map((x) => x.kcal * wf()); v.push(0, ...P.intake.map(([, k]) => k)); return [0, Math.max(...v.filter((x) => x != null)) * 1.08]; },
+    height: 210, bars: true, label: "Gasto diario por componente", yFmt: (v) => fmt(v, 0),
+    y: (a, b) => { const v = inDom(whoop, a, b).map((x) => x.kcal * wf()); v.push(0); return [0, Math.max(...v.filter((x) => x != null)) * 1.08]; },
     draw: (g, sx, sy, ctx) => {
+      // One bar per day: expenditure, with the workouts stacked on top.
       const w = barW(sx, ctx), GAP = 2, f = wf();
       inDom(whoop, ctx.a, ctx.b).filter((x) => x.kcal != null).forEach((x) => {
         const n = toN(x.d), x0 = sx(n) - w / 2, t = woKcal(x), gd = x.complete ? g : el("g", { opacity: 0.45 }, g);
         const rest = x.kcal - Object.values(t).reduce((s, k) => s + k, 0);
-        const parts = [["--s-neutral", rest * f]];
+        const parts = [["--s-blue", rest * f]];
         WO_TYPES.forEach(([type, color]) => { if (t[type]) parts.push([color, t[type] * f]); });
         let acc = 0;
         parts.forEach(([color, kcal], i) => {
@@ -847,13 +945,6 @@ __LEYENDA_ENTRENOS__
           acc += kcal;
         });
       });
-      const pts = []; for (let n = Math.max(ctx.a, FIRST); n <= ctx.b; n++) { const v = intakeAt(n); if (v != null) pts.push([n, v]); }
-      if (pts.length) {
-        let d = "";
-        pts.forEach(([n, v], i) => { const x0 = sx(n - 0.5), x1 = sx(n + 0.5); d += (i ? "L" : "M") + x0.toFixed(1) + " " + sy(v).toFixed(1) + "L" + x1.toFixed(1) + " " + sy(v).toFixed(1); });
-        el("path", { d, fill: "none", stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-dasharray": "5 4" }, g);
-        pts.filter(([n]) => intakeImputed(n)).forEach(([n, v]) => el("circle", { cx: sx(n), cy: sy(v), r: 3.5, fill: "var(--surface)", stroke: "var(--ink-2)", "stroke-width": 1.5 }, g));
-      }
     },
     tip: (n) => {
       const x = whoopBy[n];
@@ -861,8 +952,33 @@ __LEYENDA_ENTRENOS__
       const f = wf(), k = (v) => fmt(v * f, 0) + " kcal";
       const rows = [[null, x.complete ? "gasto" : "gasto hasta ahora", k(x.kcal)]];
       (x.wo || []).forEach(([type, min, kcal]) => rows.push([css(woColor[type]), type.toLowerCase() + " · " + min + " min", k(kcal)]));
-      const i = intakeAt(n);
-      if (i != null && x.complete) rows.push([css("--ink-2"), intakeLabel(n), fmt(i, 0) + " kcal"]);
+      return rows;
+    },
+  });
+
+  // Intake per complete day, colored by what is known: confirmed menu, estimated (off-plan) or imputed (faint).
+  // The dashed step line is the plan's menu for that day (double-session days included).
+  const intakeDaysIn = (a, b) => { const out = []; for (let n = Math.max(Math.ceil(a), FIRST); n <= b; n++) { const x = whoopBy[n], v = intakeAt(n); if (x && x.complete && v != null) out.push([n, v]); } return out; };
+  const intakeColor = (n) => { const e = intakeNote(n); return !e || intakeImputed(n) ? "--s-neutral" : e.kind === "estimada" ? "--s-orange" : "--s-aqua"; };
+  makeChart("c-intake", {
+    height: 180, bars: true, label: "Ingesta diaria según cuánto se sabe, contra el menú del plan", yFmt: (v) => fmt(v, 0),
+    y: (a, b) => { const v = intakeDaysIn(a, b).flatMap(([n, k]) => [k, intakeMenu(n)]); v.push(0); return [0, Math.max(...v.filter((x) => x != null)) * 1.08]; },
+    draw: (g, sx, sy, ctx) => {
+      const w = barW(sx, ctx), days = intakeDaysIn(ctx.a, ctx.b);
+      days.forEach(([n, v]) => {
+        const faint = intakeColor(n) === "--s-neutral";
+        bar(faint ? el("g", { opacity: 0.5 }, g) : g, sx(n) - w / 2, sy(v), w, sy(0) - sy(v), `var(${intakeColor(n)})`);
+      });
+      let d = "";
+      days.forEach(([n], i) => { const m = intakeMenu(n); if (m == null) return; d += (d ? "L" : "M") + sx(n - 0.5).toFixed(1) + " " + sy(m).toFixed(1) + "L" + sx(n + 0.5).toFixed(1) + " " + sy(m).toFixed(1); });
+      if (d) el("path", { d, fill: "none", stroke: "var(--ink-2)", "stroke-width": 1.5, "stroke-dasharray": "5 4" }, g);
+    },
+    tip: (n) => {
+      const x = whoopBy[n], v = intakeAt(n);
+      if (!x || !x.complete || v == null) return [];
+      const rows = [[css(intakeColor(n)), intakeLabel(n), fmt(v, 0) + " kcal"]], m = intakeMenu(n);
+      if (m != null) rows.push([null, "menú del plan" + (isDouble(n) ? " (doble turno)" : ""), fmt(m, 0) + " kcal"]);
+      if (m != null && !intakeImputed(n)) rows.push([null, "diferencia", (v >= m ? "+" : "−") + fmt(Math.abs(v - m), 0) + " kcal"]);
       return rows;
     },
   });
@@ -892,7 +1008,42 @@ __LEYENDA_ENTRENOS__
       if (d != null) {
         const e = x.kcal * wf();
         rows.push([css(defColor(d)), "déficit" + (intakeImputed(n) ? " (ingesta sin dato)" : ""), fmt(d, 0) + " % · " + fmt(e - i, 0) + " kcal"]);
+        rows.push([null, "gasto", fmt(e, 0) + " kcal"], [null, intakeLabel(n), fmt(i, 0) + " kcal"]);
       }
+      return rows;
+    },
+  });
+
+  // Macros in grams: stacked bars per day (protein at the base, then carbs, then fat); days without macros stay empty.
+  const MACROS = [["proteína", "--s-orange", 0], ["carbohidratos", "--s-aqua", 1], ["grasa", "--s-violet", 2]];
+  const macAt = (n) => { const e = intakeNote(n); return e && e.mac ? e.mac : null; };
+  const macGoal = (n) => { let v = null; (P.menuMacros || []).forEach(([d, ...m]) => { if (n >= toN(d)) v = m; }); return v; };
+  if (!(P.menuMacros || []).length && !Object.values(P.intakeDays || {}).some((e) => e.mac)) document.getElementById("p-macros").hidden = true;
+  else makeChart("c-macros", {
+    height: 220, bars: true, label: "Gramos diarios de proteína, carbohidratos y grasa, apilados", yFmt: (v) => fmt(v, 0) + " g",
+    y: (a, b) => { const v = [0]; for (let n = a; n <= b; n++) { const m = macAt(n); if (m) v.push(m[0] + m[1] + m[2]); } return [0, Math.max(...v) * 1.1]; },
+    draw: (g, sx, sy, ctx) => {
+      const w = barW(sx, ctx), GAP = 2;
+      for (let n = ctx.a; n <= ctx.b; n++) {
+        const m = macAt(n); if (!m) continue;
+        const x0 = sx(n) - w / 2, gb = intakeImputed(n) ? el("g", { opacity: 0.4 }, g) : g; let acc = 0;
+        MACROS.forEach(([, color, i]) => {
+          const v = m[i]; if (v <= 0) return;
+          const y1 = sy(acc + v), h = sy(acc) - y1 - (i ? GAP : 0);
+          if (i === 2) bar(gb, x0, y1, w, h, `var(${color})`);
+          else if (h > 0) el("rect", { x: x0, y: y1, width: w, height: h, fill: `var(${color})` }, gb);
+          acc += v;
+        });
+        if (intakeNote(n).kind === "estimada") el("circle", { cx: sx(n), cy: sy(acc) - 7, r: 3, fill: "var(--surface)", stroke: "var(--ink-2)", "stroke-width": 1.5 }, g);
+      }
+    },
+    tip: (n) => {
+      const m = macAt(n), e = intakeNote(n);
+      if (!e) return [];
+      if (!m) return [[null, intakeLabel(n), "sin macros"]];
+      const kcal = [4, 4, 9].reduce((s, k, i) => s + k * m[i], 0), goal = macGoal(n);
+      const rows = MACROS.map(([name, color, i]) => [css(color), name + " · " + fmt(100 * [4, 4, 9][i] * m[i] / kcal, 0) + " % de las kcal" + (goal ? " · meta " + fmt(goal[i], 0) + " g" : ""), fmt(m[i], 0) + " g"]);
+      rows.push([null, intakeLabel(n), fmt(e.kcal, 0) + " kcal"]);
       return rows;
     },
   });
@@ -1122,7 +1273,7 @@ __LEYENDA_ENTRENOS__
         const dg = row.digits ?? 1;
         const c = el("circle", { cx: x, cy: y, r: 5, fill: partial ? css("--surface") : css(row.color), stroke: css(row.color), "stroke-width": 2 }, svg);
         el("title", {}, c).textContent = dWeek(toN(w.d)) + dShort(toN(w.d)) + ": " + fmt(w[row.key], dg) + " " + row.unit + (row.key === "def"
-          ? " (" + fmt(w.defPct, 0) + " %)" + (w.defImputed ? " · " + w.defImputed + " de " + w.defDays + " días sin dato de ingesta" : "")
+          ? " (" + fmt(w.defPct, 0) + " %) · ~" + fmt(w.defDay, 0) + " kcal/día" + (w.defImputed ? " · " + w.defImputed + " de " + w.defDays + " días sin dato de ingesta" : "")
           : row.key === "sport"
           ? " · " + w.sportN + " sesion" + (w.sportN === 1 ? "" : "es") + ", " + fmt(w.sportMin / 60, 1) + " h" + Object.entries(w.sportTypes).map(([t, k]) => " · " + t.toLowerCase() + " " + fmt(k, 0)).join("")
           : " · " + w.n + " pesaje" + (w.n === 1 ? "" : "s")) + (w.open ? " · semana en curso" : "");
@@ -1213,6 +1364,7 @@ __LEYENDA_ENTRENOS__
   show(".hrv-only", has("hrv"));
   section("c-rec", has("rec") || has("hrv"));
   section("c-kcal", has("kcal"));
+  section("c-intake", has("kcal"));
   section("c-deficit", has("kcal"));
   section("c-steps", has("steps"));
   section("c-sleep", has("sleep"));
